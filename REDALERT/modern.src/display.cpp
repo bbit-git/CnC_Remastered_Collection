@@ -561,6 +561,10 @@ short const * DisplayClass::Text_Overlap_List(char const * text, int x, int y) c
  *   12/06/1994 JLB : Created.                                                                 *
  *   06/27/1995 JLB : Adjusts tactical map position if necessary.                              *
  *=============================================================================================*/
+#ifdef USE_RENDER_BRIDGE
+extern float Render_Get_World_Zoom();
+#endif
+
 void DisplayClass::Set_View_Dimensions(int x, int y, int width, int height)
 {
 	/*
@@ -569,8 +573,14 @@ void DisplayClass::Set_View_Dimensions(int x, int y, int width, int height)
 	** passes full map cell dimensions (e.g. scenario load), the result would
 	** otherwise equal the entire map, collapsing the scroll range to zero.
 	*/
-	LEPTON max_tac_w = Pixel_To_Lepton(SeenBuff.Get_Width() - x);
-	LEPTON max_tac_h = Pixel_To_Lepton(SeenBuff.Get_Height() - y);
+	        #ifdef USE_RENDER_BRIDGE
+        float zoom = Render_Get_World_Zoom();
+        LEPTON max_tac_w = Pixel_To_Lepton(static_cast<float>(SeenBuff.Get_Width() - x) / zoom) - GlyphXClientSidebarWidthInLeptons;
+	        LEPTON max_tac_h = Pixel_To_Lepton(static_cast<float>(SeenBuff.Get_Height() - y) / zoom);
+        #else
+        LEPTON max_tac_w = Pixel_To_Lepton(SeenBuff.Get_Width() - x);
+        LEPTON max_tac_h = Pixel_To_Lepton(SeenBuff.Get_Height() - y);
+        #endif
 
 	if (width == -1) {
 		TacLeptonWidth = max_tac_w;
@@ -1254,7 +1264,13 @@ bool DisplayClass::Scroll_Map(DirType facing, int & distance, bool really)
 	*/
 	int xx = (int)(short)Coord_X(coord) - (short)Cell_To_Lepton(MapCellX);
 	int yy = (int)(short)Coord_Y(coord) - (short)Cell_To_Lepton(MapCellY);
-	bool shifted = Confine_Rect(&xx, &yy, TacLeptonWidth, TacLeptonHeight, Cell_To_Lepton(MapCellWidth), Cell_To_Lepton(MapCellHeight));
+        bool shifted = Confine_Rect(&xx, &yy, TacLeptonWidth, TacLeptonHeight, 
+#ifdef USE_RENDER_BRIDGE
+                Cell_To_Lepton(MapCellWidth) + GlyphXClientSidebarWidthInLeptons,
+#else
+                Cell_To_Lepton(MapCellWidth),
+#endif
+                Cell_To_Lepton(MapCellHeight));
 	if (xx < 0) {
 		xx = 0;
 		shifted = true;
@@ -4287,7 +4303,9 @@ void DisplayClass::Mouse_Left_Held(int x, int y)
 
 
 // Needed to accomodate Glyphx client sidebar. ST - 4/12/2019 5:29PM
+#ifdef USE_RENDER_BRIDGE
 extern int GlyphXClientSidebarWidthInLeptons;
+#endif
 
 /***********************************************************************************************
  * DisplayClass::Set_Tactical_Position -- Sets the tactical view position.                     *
@@ -4306,24 +4324,27 @@ extern int GlyphXClientSidebarWidthInLeptons;
  *=============================================================================================*/
 void DisplayClass::Set_Tactical_Position(COORDINATE coord)
 {
-	/*
-	**	Bound the desired location to fit the legal map edges.
-	*/
-	int xx = (int)Coord_X(coord) - (int)Cell_To_Lepton(MapCellX);
-	int yy = (int)Coord_Y(coord) - (int)Cell_To_Lepton(MapCellY);
+        /*
+        **      Bound the desired location to fit the legal map edges.
+        */
+        int xx = (int)Coord_X(coord) - (int)Cell_To_Lepton(MapCellX);
+        int yy = (int)Coord_Y(coord) - (int)Cell_To_Lepton(MapCellY);
 
-	Confine_Rect(&xx, &yy, TacLeptonWidth, TacLeptonHeight, Cell_To_Lepton(MapCellWidth), Cell_To_Lepton(MapCellHeight));
-	coord = XY_Coord(xx + Cell_To_Lepton(MapCellX), yy + Cell_To_Lepton(MapCellY));
+        Confine_Rect(&xx, &yy, TacLeptonWidth, TacLeptonHeight, 
+#ifdef USE_RENDER_BRIDGE
+                Cell_To_Lepton(MapCellWidth) + GlyphXClientSidebarWidthInLeptons,
+#else
+                Cell_To_Lepton(MapCellWidth),
+#endif
+                Cell_To_Lepton(MapCellHeight));
+        coord = XY_Coord(xx + Cell_To_Lepton(MapCellX), yy + Cell_To_Lepton(MapCellY));
 
-	if (ScenarioInit) {
-		TacticalCoord = coord;
-	}
-	DesiredTacticalCoord = coord;
-
-	IsToRedraw = true;
-	Flag_To_Redraw(false);
+        DesiredTacticalCoord = coord;
+        if (ScenarioInit) {
+                TacticalCoord = coord;
+        }
+        Flag_To_Redraw(false);
 }
-
 
 /***********************************************************************************************
  * DisplayClass::Compute_Start_Pos -- Computes player's start pos from unit coords.            *

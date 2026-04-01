@@ -1,3 +1,6 @@
+#ifdef USE_RENDER_BRIDGE
+extern float Render_Get_World_Zoom();
+#endif
 //
 // Copyright 2020 Electronic Arts Inc.
 //
@@ -119,10 +122,18 @@ void ScrollClass::AI(KeyNumType &input, int x, int y)
 			int dx = x - MidDragAnchorX;
 			int dy = y - MidDragAnchorY;
 			if (dx != 0 || dy != 0) {
+                                #ifdef USE_RENDER_BRIDGE
+                                float zoom = Render_Get_World_Zoom();
+                                int dx_lep = (static_cast<float>(dx) * ICON_LEPTON_W) / (ICON_PIXEL_W * zoom);
+                                int dy_lep = (static_cast<float>(dy) * ICON_LEPTON_W) / (ICON_PIXEL_W * zoom);
+#else
+                                int dx_lep = (dx * ICON_LEPTON_W) / ICON_PIXEL_W;
+                                int dy_lep = (dy * ICON_LEPTON_W) / ICON_PIXEL_W;
+#endif
 				/* Pixel_To_Lepton returns unsigned short — negative dx wraps to ~65000.
 				** Do the signed conversion manually to preserve drag direction. */
-				int dx_lep = (dx * ICON_LEPTON_W) / ICON_PIXEL_W;
-				int dy_lep = (dy * ICON_LEPTON_W) / ICON_PIXEL_W;
+				
+				
 				int cur_x = (int)Coord_X(TacticalCoord) - dx_lep;
 				int cur_y = (int)Coord_Y(TacticalCoord) - dy_lep;
 				int min_x = Cell_To_Lepton(MapCellX);

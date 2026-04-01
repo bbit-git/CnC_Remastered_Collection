@@ -1,0 +1,11 @@
+# Ignore all original/legacy source files.
+# Only modern.src/ (ported, modernized code) should be committed.
+# VQA decoder lives in engine/libs/vqa/ (shared between CNC and RA).
+*
+
+# Allow these directories
+!/modern.src/
+!/modern.src/**
+
+# Allow repo config
+!.gitignore
